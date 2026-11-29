@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Kural - voice civic complaints</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+  <header>
+    <h1>Kural <span lang="ta">குரல்</span></h1>
+    <div class="lang" role="group" aria-label="Language">
+      <button id="ta" class="on">தமிழ்</button>
+      <button id="en">English</button>
+    </div>
+  </header>
+  <p id="notice" role="alert" hidden></p>
+  <div id="status" class="pill" aria-live="polite">Ready</div>
+  <section id="captions" aria-live="polite"><p class="hint">Tap the microphone and describe a civic problem: a streetlight, garbage, a water leak, a road or a drain.</p></section>
+  <div id="chips"></div>
+  <button id="mic" aria-label="Tap to speak">
+    <svg viewBox="0 0 24 24" width="56" height="56" fill="currentColor" aria-hidden="true"><path d="M12 15a3 3 0 0 0 3-3V6a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.9V22h2v-3.1A7 7 0 0 0 19 12z"/></svg>
+  </button>
+  <div class="row">
+    <button id="again">Hear again</button>
+    <button id="retry" hidden>Try again</button>
+  </div>
+  <section id="card" hidden></section>
+  <details id="demo">
+    <summary>Demo mode (no microphone needed)</summary>
+    <div id="demoBtns"></div>
+  </details>
+  <p class="sim">Prototype only. Complaint registration, department assignment, SMS and status updates are simulated.</p>
+</main>
+<script src="logic.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
