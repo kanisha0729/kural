@@ -27,3 +27,9 @@ greet -> listen -> extract issue/location/duration -> ask for missing issue or l
 
 ## Files
 public/index.html, style.css, logic.js (parsing), app.js (flow and UI), docker-compose.yml (nginx serves ./public on port 3000).
+
+## Location
+Kural collects the area or landmark, the district and the state by voice (any place the speaker names). "Use my GPS location" (browser permission needed) fills in the exact position and address. A map pin comes from the GPS fix or is matched from the spoken address via OpenStreetMap (no keys; needs internet). Map pins from spoken addresses are approximate and labelled as such.
+
+## Optional AI mode
+Paste a Gemini API key in the AI mode panel to understand any wording. The key stays in the browser (localStorage) and is never stored in the repo. Without a key, Kural uses keyword and place detection.

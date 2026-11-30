@@ -3,37 +3,67 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0f1b33">
 <title>Kural - voice civic complaints</title>
-<link rel="stylesheet" href="style.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Tamil:wght@400;600;700&family=Plus+Jakarta+Sans:wght@500;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css?v=5">
 </head>
 <body>
-<main>
-  <header>
-    <h1>Kural <span lang="ta">குரல்</span></h1>
-    <div class="lang" role="group" aria-label="Language">
-      <button id="ta" class="on">தமிழ்</button>
-      <button id="en">English</button>
+<div class="app">
+  <header class="hero">
+    <div class="top">
+      <div class="brand">
+        <div class="logo" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><rect x="3" y="9" width="3" height="6" rx="1.5"/><rect x="8" y="5" width="3" height="14" rx="1.5"/><rect x="13" y="8" width="3" height="8" rx="1.5"/><rect x="18" y="4" width="3" height="16" rx="1.5"/></svg></div>
+        <b>Kural<span lang="ta">குரல்</span></b>
+      </div>
+      <div class="lang" role="group" aria-label="Language">
+        <button id="ta" class="on">தமிழ்</button>
+        <button id="en">English</button>
+      </div>
     </div>
+    <h1>Report it by <em>speaking</em>.</h1>
+    <p>No forms. No typing. Tell Kural the problem in Tamil, English or both.</p>
+    <ul class="topics" aria-label="What you can report">
+      <li>Streetlight</li><li>Garbage</li><li>Water leak</li><li>Road</li><li>Drain</li>
+    </ul>
   </header>
-  <p id="notice" role="alert" hidden></p>
-  <div id="status" class="pill" aria-live="polite">Ready</div>
-  <section id="captions" aria-live="polite"><p class="hint">Tap the microphone and describe a civic problem: a streetlight, garbage, a water leak, a road or a drain.</p></section>
-  <div id="chips"></div>
-  <button id="mic" aria-label="Tap to speak">
-    <svg viewBox="0 0 24 24" width="56" height="56" fill="currentColor" aria-hidden="true"><path d="M12 15a3 3 0 0 0 3-3V6a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.9V22h2v-3.1A7 7 0 0 0 19 12z"/></svg>
-  </button>
-  <div class="row">
-    <button id="again">Hear again</button>
-    <button id="retry" hidden>Try again</button>
-  </div>
-  <section id="card" hidden></section>
-  <details id="demo">
-    <summary>Demo mode (no microphone needed)</summary>
-    <div id="demoBtns"></div>
-  </details>
-  <p class="sim">Prototype only. Complaint registration, department assignment, SMS and status updates are simulated.</p>
-</main>
-<script src="logic.js"></script>
-<script src="app.js"></script>
+  <main>
+    <p id="notice" role="alert" hidden></p>
+    <div id="status" class="pill" aria-live="polite">Ready</div>
+    <section id="captions" aria-live="polite">
+      <p class="hint">Tap the microphone and tell Kural what is wrong,<br><q>in your own words, in Tamil, English or both</q></p>
+    </section>
+    <div id="chips"></div>
+    <div id="live" class="live" aria-live="polite"></div>
+    <div class="micWrap">
+      <button id="mic" aria-label="Tap to speak">
+        <svg viewBox="0 0 24 24" width="52" height="52" fill="currentColor" aria-hidden="true"><path d="M12 15a3 3 0 0 0 3-3V6a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.9V22h2v-3.1A7 7 0 0 0 19 12z"/></svg>
+      </button>
+      <span class="micLabel">Tap to speak</span>
+    </div>
+    <div class="row">
+      <button id="again">Hear again</button>
+      <button id="gps">Use my GPS location</button>
+      <button id="retry" hidden>Try again</button>
+    </div>
+    <section id="card" hidden></section>
+    <details id="ai">
+      <summary>AI mode <small>(optional, for any wording)</small></summary>
+      <p id="aiState" class="aiState"></p>
+      <input id="aiKey" type="password" placeholder="Gemini API key (kept in this browser only)" autocomplete="off">
+      <input id="aiModel" type="text" placeholder="Model (default gemini-2.5-flash)" autocomplete="off">
+      <button id="aiSave">Save</button>
+    </details>
+    <details id="demo">
+      <summary>Demo mode <small>(no microphone needed)</small></summary>
+      <div id="demoBtns"></div>
+    </details>
+    <p class="sim"><b>PROTOTYPE</b> Registration, department assignment, SMS and status updates are simulated.</p>
+  </main>
+</div>
+<script src="logic.js?v=5"></script>
+<script src="app.js?v=5"></script>
 </body>
 </html>

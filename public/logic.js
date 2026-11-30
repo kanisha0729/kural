@@ -52,6 +52,27 @@
     return out.sort((a, b) => b.score - a.score);
   }
 
+
+  // Free-text place: any street/landmark the speaker names (not limited to the sample list).
+  const MARK = ['la', 'laa', 'il', 'இல்', 'இல'];
+  const PREP = ['in', 'at', 'near', 'opposite', 'beside', 'behind', 'on'];
+  const END = ['for', 'since', 'from', 'and', 'is', 'are', 'has', 'have', 'not', 'there', 'because', 'but', 'still', 'was'];
+  function freeLoc(raw) {
+    const w = norm(raw).split(' ').filter(Boolean);
+    const clean = a => a.filter(x => !/^\d+$/.test(x) && !/^(enga|our|my|the|a|oru)$/i.test(x));
+    let pick = null;
+    const mi = w.findIndex(x => MARK.includes(x));
+    if (mi > 0) pick = clean(w.slice(Math.max(0, mi - 3), mi));
+    if (!pick || !pick.length) {
+      const pi = w.findIndex((x, i) => PREP.includes(x) && i < w.length - 1);
+      if (pi >= 0) { const out = []; for (let j = pi + 1; j < w.length && out.length < 4 && !END.includes(w[j]); j++) out.push(w[j]); pick = clean(out); }
+    }
+    if (!pick || !pick.length) return null;
+    const text = pick.join(' ');
+    if (Object.entries(ISSUES).some(([k, v]) => k !== 'road' && k !== 'other' && v.re.test(text))) return null;
+    return { name: text.replace(/(^|\s)([a-z])/g, (m, a, b) => a + b.toUpperCase()), win: text };
+  }
+
   function findDuration(t) {
     let m;
     if ((m = t.match(/(\d+)\s*(naala|naal|nal|நாள்|நாளா|நாட்கள்|days?)/i))) return m[1] + ' days';
@@ -69,6 +90,10 @@
       res.loc = locs[0].name;
       if (locs.length > 1 && locs[0].score - locs[1].score < 0.08) res.ambiguous = [locs[0].name, locs[1].name];
       t = t.replace(locs[0].win, ' ');
+    }
+    else {
+      const f = freeLoc(t);
+      if (f) { res.loc = f.name; t = t.replace(f.win, ' '); }
     }
     res.dur = findDuration(t);
     for (const [k, v] of Object.entries(ISSUES)) if (v.re.test(t)) { res.issue = k; break; }
@@ -94,7 +119,7 @@
     return 'KRL-' + d.getFullYear() + p(d.getMonth() + 1) + p(d.getDate()) + '-' + String(n).padStart(4, '0');
   }
 
-  const api = { ISSUES, LOCS, norm, lev, findLocs, parse, yesNo, isStatus, latinRatio, makeId };
+  const api = { freeLoc, ISSUES, LOCS, norm, lev, findLocs, parse, yesNo, isStatus, latinRatio, makeId };
   root.KuralLogic = api;
   if (typeof module !== 'undefined') module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

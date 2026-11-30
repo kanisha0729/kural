@@ -4,13 +4,16 @@
   const $ = id => document.getElementById(id);
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   const STAGES = ['Filed', 'Assigned', 'In Progress', 'Resolved'];
+  let geo = {};   // GPS / address details gathered for the complaint being reported
 
   // All spoken phrases live here so they are easy to edit.
   const PH = {
     ta: {
-      greet: 'வணக்கம்! என்ன பிரச்சனை? சொல்லுங்கள்.',
-      askIssue: 'என்ன பிரச்சனை? விளக்கு, குப்பை, சாக்கடை, தண்ணீர் அல்லது சாலை?',
+      greet: 'வணக்கம்! என்ன பிரச்சனை? உங்கள் வார்த்தைகளில் சொல்லுங்கள்.',
+      askIssue: 'என்ன பிரச்சனை? உங்கள் வார்த்தைகளில் சொல்லுங்கள்.',
       askLoc: 'எந்த தெரு அல்லது அருகில் உள்ள அடையாளம் எது?',
+      askDistrict: 'எந்த மாவட்டம்?',
+      askState: 'எந்த மாநிலம்?',
       which: (a, b) => a + ' ஆ, அல்லது ' + b + ' ஆ?',
       confirm: (c, i, l, d) => l + ' இல் ' + i + ' பிரச்சனை' + (d ? ', ' + d : '') + '. சரியா?',
       verify: x => 'எனக்குப் புரிந்தது: ' + x + '. சரியா?',
@@ -27,9 +30,11 @@
       stages: { 'Filed': 'பதிவானது', 'Assigned': 'ஒதுக்கப்பட்டது', 'In Progress': 'நடந்துகொண்டிருக்கிறது', 'Resolved': 'தீர்க்கப்பட்டது', 'Reopened': 'மீண்டும் திறக்கப்பட்டது', 'Closed': 'முடிந்தது' }
     },
     en: {
-      greet: 'Hello! What is the problem? Tell me.',
-      askIssue: 'What is the problem? Light, garbage, drain, water or road?',
+      greet: 'Hello! What problem do you want to report? Tell me in your own words.',
+      askIssue: 'What is the problem? Tell me in your own words.',
       askLoc: 'Which street or nearby landmark?',
+      askDistrict: 'Which district?',
+      askState: 'Which state?',
       which: (a, b) => a + ' or ' + b + '?',
       confirm: (c, i, l, d) => i + ' problem in ' + l + (d ? ', ' + d : '') + '. Is that correct?',
       verify: x => 'I understood: ' + x + '. Is that right?',
@@ -72,6 +77,7 @@
     const p = document.createElement('p'); p.className = who; p.textContent = text;
     box.appendChild(p); box.scrollTop = box.scrollHeight;
   }
+  const live = s => { $('live').textContent = s; };
   function notice(msg) { $('notice').textContent = msg; $('notice').hidden = !msg; }
   function chips(items) {
     const box = $('chips'); box.innerHTML = '';
@@ -91,10 +97,25 @@
     card.innerHTML = '<h2>Your latest complaint <span class="tag">Demo: simulated</span></h2>' +
       '<div class="id"></div><dl></dl><div class="sms"></div>';
     card.querySelector('.id').textContent = c.id;
-    const rows = [['Category', c.issue === 'other' ? 'Other' : L.ISSUES[c.issue].en], ['Location', c.loc], ['Since', c.dur || 'not stated'], ['Department', c.dept + ' (demo)'], ['Status', c.status]];
+    const rows = [['Category', c.issue === 'other' ? 'Other' : L.ISSUES[c.issue].en], ['Location', c.loc], ...(c.district ? [['District', c.district]] : []), ...(c.state ? [['State', c.state]] : []), ['Since', c.dur || 'not stated'], ...(c.desc ? [['Details', c.desc]] : []), ['Department', c.dept + ' (demo)'], ['Status', c.status]];
     const dl = card.querySelector('dl');
     rows.forEach(([k, v]) => { const dt = document.createElement('dt'), dd = document.createElement('dd'); dt.textContent = k; dd.textContent = v; dl.append(dt, dd); });
     card.querySelector('.sms').textContent = 'SMS (simulated): Your complaint ' + c.id + ' is ' + c.status + '.';
+    const idx = c.status === 'Closed' ? 3 : c.status === 'Reopened' ? 1 : STAGES.indexOf(c.status);   // progress tracker
+    const ol = document.createElement('ol'); ol.className = 'steps';
+    STAGES.forEach((st, i) => { const li = document.createElement('li'); li.textContent = st; if (i <= idx) li.className = 'done'; ol.appendChild(li); });
+    card.insertBefore(ol, card.querySelector('.sms'));
+    const wrap = document.createElement('div'); wrap.className = 'map';
+    if (c.lat != null) {
+      const f = document.createElement('iframe'); f.title = 'Complaint location map'; f.loading = 'lazy';
+      f.src = 'https://www.openstreetmap.org/export/embed.html?bbox=' + [c.lon - 0.004, c.lat - 0.003, c.lon + 0.004, c.lat + 0.003].join('%2C') + '&layer=mapnik&marker=' + c.lat + '%2C' + c.lon;
+      wrap.appendChild(f);
+    }
+    const cap = document.createElement('div'); cap.className = 'mapCap'; cap.textContent = (c.pinNote || 'Map pin not found for this address') + '. ';
+    const link = document.createElement('a'); link.target = '_blank'; link.rel = 'noopener';
+    link.href = c.lat != null ? 'https://www.google.com/maps?q=' + c.lat + ',' + c.lon : 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent([c.loc, c.district, c.state].filter(Boolean).join(', '));
+    link.textContent = 'Open in Google Maps'; cap.appendChild(link); wrap.appendChild(cap);
+    card.insertBefore(wrap, card.querySelector('.steps'));
   }
 
   // ---------- speech output ----------
@@ -118,11 +139,24 @@
     $('retry').hidden = true;
     if (!SR) { notice('Speech recognition is not supported here. Use Chrome or Edge, or the demo phrases below.'); setStatus('idle'); $('demo').open = true; return; }
     stopRec();
-    const r = rec = new SR(); r.lang = recLang; r.interimResults = false; r.maxAlternatives = 1;
+    const r = rec = new SR(); r.lang = recLang; r.interimResults = true; r.maxAlternatives = 1;
     let got = false;
     const timer = setTimeout(() => r.abort(), 6000);   // 6 s of silence -> retry prompt
-    r.onresult = e => { got = true; clearTimeout(timer); const a = e.results[0][0]; handleHeard(a.transcript, a.confidence); };
-    r.onerror = e => { if (e.error === 'not-allowed' || e.error === 'service-not-allowed') { got = true; clearTimeout(timer); notice('Microphone is blocked. Allow it in the browser, or use the demo phrases.'); $('demo').open = true; setStatus('idle'); } };
+    r.onresult = e => {   // live captions while speaking, then the final transcript
+      clearTimeout(timer); const res = e.results[e.results.length - 1];
+      if (!res.isFinal) { live(res[0].transcript); return; }
+      got = true; live(''); handleHeard(res[0].transcript, res[0].confidence);
+    };
+    r.onerror = e => {   // show the real reason instead of silently retrying
+      const why = {
+        'not-allowed': 'Microphone is blocked. Click the lock icon in the address bar, allow Microphone, then reload.',
+        'service-not-allowed': 'Microphone is blocked. Allow it in the browser settings, then reload.',
+        'audio-capture': 'No microphone found. Check Windows Settings > System > Sound > Input.',
+        'network': 'Speech recognition needs an internet connection (it uses an online service). Check your internet.',
+        'language-not-supported': 'Speech recognition does not support this language here. Switch to English.'
+      }[e.error];
+      if (why) { got = true; clearTimeout(timer); notice(why + ' [' + e.error + ']'); $('demo').open = true; setStatus('idle'); }
+    };
     r.onend = () => { clearTimeout(timer); if (!got) onSilence(); };
     setStatus('listening'); r.start();
   }
@@ -163,28 +197,47 @@
       await say(t('yesno')); return listen();
     }
     if (['filed', 'closed', 'status', 'idle'].includes(state)) { draft = {}; locAsks = issueAsks = 0; }
-    const p = L.parse(text);
-    if (p.issue) draft.issue = p.issue;
-    if (p.loc) draft.loc = p.loc;
-    if (p.dur) draft.dur = p.dur;
-    draft.amb = p.ambiguous;
+    if (state === 'asking' && draft.slot) { const k = draft.slot; draft.slot = null; draft[k] = text.trim(); return next(); }
+    let ai = null;
+    try { ai = await aiExtract(text); } catch (e) { notice('AI is unavailable (' + e.message + '). Using basic understanding.'); }
+    if (ai) {   // AI mode: understands any wording, any place
+      if (ai.intent === 'status') return showStatus();
+      if (ai.intent === 'question' && ai.answer) { await say(ai.answer); return listen(); }
+      if (L.ISSUES[ai.issue]) draft.issue = ai.issue;
+      if (ai.location) draft.loc = ai.location;
+      if (ai.district) draft.district = ai.district;
+      if (ai.state) draft.state = ai.state;
+      if (ai.duration) draft.dur = ai.duration;
+      if (ai.description) draft.desc = ai.description;
+      draft.amb = null;
+    } else {   // basic mode: keywords + free-text place detection
+      const p = L.parse(text);
+      if (p.issue) draft.issue = p.issue;
+      if (p.loc) draft.loc = p.loc;
+      if (p.dur) draft.dur = p.dur;
+      draft.amb = p.ambiguous; draft.desc = draft.desc || text;
+    }
     return next();
   }
 
   async function next() {
+    fillFromGeo();
     if (draft.amb) { const [a, b] = draft.amb; draft.amb = null; draft.loc = null; state = 'asking'; chips([[a, a], [b, b]]); await say(t('which', a, b)); return listen(); }
     if (!draft.issue) { state = 'asking'; issueAsks++; issueChips(); await say(t('askIssue')); return listen(); }
-    if (!draft.loc) { state = 'asking'; locAsks++; if (locAsks >= 2) locChips(); await say(t('askLoc')); return listen(); }
+    for (const [k, ph] of [['loc', 'askLoc'], ['district', 'askDistrict'], ['state', 'askState']]) {   // precise place: area, district, state
+      if (!draft[k]) { state = 'asking'; draft.slot = k; $('chips').innerHTML = ''; await say(t(ph)); return listen(); }
+    }
     state = 'confirming'; $('chips').innerHTML = '';
     chips([[lang === 'ta' ? 'ஆமா' : 'Yes', 'aama'], [lang === 'ta' ? 'இல்ல' : 'No', 'illa']]);
-    await say(t('confirm', null, issueName(draft.issue), draft.loc, draft.dur));
+    await say(t('confirm', null, issueName(draft.issue), place(), draft.dur));
     return listen();
   }
 
   async function fileComplaint() {
     $('chips').innerHTML = '';
     const s = store.get(); s.n++;
-    const c = { id: L.makeId(s.n), issue: draft.issue, loc: draft.loc, dur: draft.dur || null, dept: L.ISSUES[draft.issue].dept, status: 'Filed', at: Date.now() };
+    const c = { id: L.makeId(s.n), issue: draft.issue, loc: draft.loc, district: draft.district, state: draft.state, lat: geo.lat, lon: geo.lon, pinNote: geo.lat != null ? 'Exact GPS location' : null, dur: draft.dur || null, desc: draft.desc || '', dept: L.ISSUES[draft.issue].dept, status: 'Filed', at: Date.now() };
+    await pinFromText(c); geo = {};
     s.list.push(c); store.set(s); render(c); state = 'filed';
     await say(t('filed', c.id.replace(/-/g, ' ').split('').join(' '), c.dept));
   }
@@ -208,6 +261,64 @@
   async function closeComplaint() { setLatest('Closed'); state = 'closed'; await say(t('closed')); }
   async function reopenComplaint() { setLatest('Reopened'); state = 'filed'; await say(t('reopened')); }
 
+  // ---------- location: spoken area/district/state, optional GPS, and a map pin ----------
+  const place = () => [draft.loc, draft.district, draft.state].filter(Boolean).join(', ');
+  function fillFromGeo() { ['loc', 'district', 'state'].forEach(k => { if (!draft[k] && geo[k]) draft[k] = geo[k]; }); }
+  async function nominatim(path) {   // free OpenStreetMap lookup, no key needed
+    const r = await fetch('https://nominatim.openstreetmap.org/' + path + '&format=jsonv2&accept-language=en'); return r.json();
+  }
+  function useGps() {
+    if (!navigator.geolocation) { notice('This browser cannot share a GPS location. Say the place instead.'); return; }
+    notice('Getting your location...'); setStatus('thinking');
+    navigator.geolocation.getCurrentPosition(async pos => {
+      geo = { lat: pos.coords.latitude, lon: pos.coords.longitude };
+      try {
+        const a = (await nominatim('reverse?addressdetails=1&zoom=18&lat=' + geo.lat + '&lon=' + geo.lon)).address || {};
+        geo.state = a.state; geo.district = a.state_district || a.county || a.city || a.district;
+        geo.loc = [a.road, a.neighbourhood || a.suburb, a.village || a.town || a.city_district].filter(Boolean).join(', ') || null;
+      } catch (e) { /* offline: coordinates only */ }
+      setStatus('idle');
+      notice('Location captured' + (geo.district ? ': ' + [geo.loc, geo.district, geo.state].filter(Boolean).join(', ') : ' (coordinates only)') + '.');
+      if (state === 'asking') next();
+    }, err => { setStatus('idle'); notice('Could not get GPS (' + err.message + '). You can say the place instead.'); }, { enableHighAccuracy: true, timeout: 15000 });
+  }
+  async function pinFromText(c) {   // no GPS: try to place a pin from the spoken address
+    if (c.lat != null) return;
+    try {
+      let j = await nominatim('search?limit=1&q=' + encodeURIComponent([c.loc, c.district, c.state].filter(Boolean).join(', ')));
+      if (j[0]) c.pinNote = 'Matched from the spoken address (approximate)';
+      else { j = await nominatim('search?limit=1&q=' + encodeURIComponent([c.district, c.state].filter(Boolean).join(', '))); if (j[0]) c.pinNote = 'District centre only (approximate)'; }
+      if (j[0]) { c.lat = +j[0].lat; c.lon = +j[0].lon; }
+    } catch (e) { /* offline: no map pin */ }
+  }
+
+  // ---------- optional AI understanding (Gemini). The key stays in this browser only, never in the repo. ----------
+  const DEFAULT_MODEL = 'gemini-2.5-flash';
+  const aiCfg = () => { try { return JSON.parse(localStorage.getItem('kural_ai') || '{}'); } catch (e) { return {}; } };
+  function aiShow() {
+    const c = aiCfg();
+    $('aiState').textContent = c.key ? 'AI understanding is ON (model: ' + (c.model || DEFAULT_MODEL) + ').' : 'AI key not set: Kural uses basic understanding (keywords and place detection).';
+  }
+  async function aiExtract(text) {
+    const c = aiCfg(); if (!c.key) return null;
+    const prompt = 'You help residents of Tamil Nadu report civic problems by voice. Speech may be Tamil, English or Romanised Tamil mixed. ' +
+      'Draft so far: ' + JSON.stringify({ issue: draft.issue, location: draft.loc, duration: draft.dur }) + '. The user said: "' + text + '". ' +
+      'Return ONLY JSON: {"intent":"report|status|question|other","issue":"streetlight|garbage|drainage|water|road|other|null",' +
+      '"description":"short English summary of the problem or null","location":"the street/landmark exactly as the user said it, or null","district":"district if said, or null","state":"state if said, or null","duration":"like 5 days, or null",' +
+      '"answer":"if intent is question, a short helpful answer in the user\'s language, otherwise null"}. Never invent details. Use null when not stated.';
+    const url = 'https://generativelanguage.googleapis.com/v1beta/models/' + (c.model || DEFAULT_MODEL) + ':generateContent?key=' + encodeURIComponent(c.key);
+    const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }], generationConfig: { responseMimeType: 'application/json', temperature: 0 } }) });
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const j = await r.json(); const raw = (((j.candidates || [])[0] || {}).content || { parts: [{}] }).parts[0].text || '';
+    return JSON.parse(raw.replace(/```json|```/g, '').trim());
+  }
+  $('aiSave').onclick = () => {
+    const key = $('aiKey').value.trim(), model = $('aiModel').value.trim() || DEFAULT_MODEL;
+    try { localStorage.setItem('kural_ai', JSON.stringify({ key, model })); } catch (e) { /* storage blocked */ }
+    $('aiKey').value = ''; aiShow();
+  };
+
   // ---------- wiring ----------
   function start() {
     if ('speechSynthesis' in window) speechSynthesis.cancel();   // tapping the mic interrupts Kural
@@ -218,6 +329,7 @@
   $('mic').onclick = start;
   $('again').onclick = () => { if (lastSpoken) say(lastSpoken); };
   $('retry').onclick = start;
+  $('gps').onclick = useGps;
   function setLang(l) {
     lang = l; recLang = l === 'ta' ? 'ta-IN' : 'en-IN'; notice('');
     $('ta').classList.toggle('on', l === 'ta'); $('en').classList.toggle('on', l === 'en');
@@ -243,6 +355,6 @@
   });
 
   if (!SR) { notice('This browser has no speech recognition. Use Chrome or Edge for the microphone, or try the demo phrases.'); $('demo').open = true; }
-  render(latest());
+  render(latest()); aiShow();
   if ('speechSynthesis' in window) speechSynthesis.onvoiceschanged = () => {};
 })();
